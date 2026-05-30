@@ -1,7 +1,6 @@
 #!/bin/bash
 # Windows WSL2 Terminal Setup Script
 # Run this INSIDE your WSL2 Ubuntu terminal
-# Usage: bash setup.sh
 
 set -e
 
@@ -22,14 +21,22 @@ echo -e "${CYAN}  Windows Terminal Power Setup for WSL2  ${NC}"
 echo -e "${CYAN}==========================================${NC}"
 echo ""
 
+# ── 0. Ask for sudo upfront and keep it alive ────────────────────────────────
+info "This script needs your Ubuntu password once to install packages."
+sudo -v
+# Keep sudo alive in background
+while true; do sudo -n true; sleep 50; kill -0 "$$" || exit; done 2>/dev/null &
+SUDO_PID=$!
+
 # ── 1. Backup existing config ────────────────────────────────────────────────
 info "Backing up existing configuration..."
-cp ~/.zshrc ~/.zshrc.backup 2>/dev/null && warn "Backed up ~/.zshrc to ~/.zshrc.backup" || info "No existing ~/.zshrc to back up"
-cp ~/.p10k.zsh ~/.p10k.zsh.backup 2>/dev/null && warn "Backed up ~/.p10k.zsh to ~/.p10k.zsh.backup" || true
+cp ~/.zshrc ~/.zshrc.backup 2>/dev/null && warn "Backed up ~/.zshrc" || info "No existing ~/.zshrc to back up"
+cp ~/.p10k.zsh ~/.p10k.zsh.backup 2>/dev/null || true
 
 # ── 2. Update system packages ────────────────────────────────────────────────
-info "Updating package list..."
+info "Updating package list (this may take a minute)..."
 sudo apt-get update -qq
+success "Package list updated"
 
 # ── 3. Install Zsh ───────────────────────────────────────────────────────────
 if command -v zsh &>/dev/null; then
@@ -40,7 +47,10 @@ else
   success "Zsh installed"
 fi
 
-# ── 4. Install Oh My Zsh ─────────────────────────────────────────────────────
+# ── 4. Install curl and git if missing ───────────────────────────────────────
+sudo apt-get install -y curl git 2>/dev/null | grep -v "already" || true
+
+# ── 5. Install Oh My Zsh ─────────────────────────────────────────────────────
 if [ -d "$HOME/.oh-my-zsh" ]; then
   success "Oh My Zsh already installed"
 else
@@ -49,7 +59,7 @@ else
   success "Oh My Zsh installed"
 fi
 
-# ── 5. Install Powerlevel10k theme ───────────────────────────────────────────
+# ── 6. Install Powerlevel10k theme ───────────────────────────────────────────
 P10K_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
 if [ -d "$P10K_DIR" ]; then
   success "Powerlevel10k already installed"
@@ -67,11 +77,11 @@ elif ! grep -q 'powerlevel10k' ~/.zshrc 2>/dev/null; then
   echo 'ZSH_THEME="powerlevel10k/powerlevel10k"' >> ~/.zshrc
   success "Theme set to Powerlevel10k"
 else
-  success "Powerlevel10k theme already set in .zshrc"
+  success "Powerlevel10k theme already set"
 fi
 
-# ── 6. Install plugins ───────────────────────────────────────────────────────
-PLUGINS_DIR="${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins"
+# ── 7. Install plugins ───────────────────────────────────────────────────────
+PLUGINS_DIR="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins"
 
 if [ -d "$PLUGINS_DIR/zsh-autosuggestions" ]; then
   success "zsh-autosuggestions already installed"
@@ -97,66 +107,52 @@ else
   success "autojump installed"
 fi
 
-# ── 7. Configure plugins in .zshrc ───────────────────────────────────────────
+# ── 8. Configure plugins in .zshrc ───────────────────────────────────────────
 info "Configuring plugins in .zshrc..."
 if grep -q 'zsh-autosuggestions' ~/.zshrc 2>/dev/null; then
   success "Plugins already configured"
 else
-  sed -i 's/^plugins=(git)/plugins=(\n    git\n    zsh-autosuggestions\n    zsh-syntax-highlighting\n    autojump\n)/' ~/.zshrc
+  sed -i 's/^plugins=(git)/plugins=(git zsh-autosuggestions zsh-syntax-highlighting autojump)/' ~/.zshrc
   if ! grep -q 'zsh-autosuggestions' ~/.zshrc; then
     sed -i 's/^plugins=(\(.*\))/plugins=(git zsh-autosuggestions zsh-syntax-highlighting autojump)/' ~/.zshrc
   fi
   success "Plugins configured"
 fi
 
-# ── 8. Set Zsh as default shell ──────────────────────────────────────────────
+# ── 9. Set Zsh as default shell ──────────────────────────────────────────────
 if [ "$SHELL" = "$(which zsh)" ]; then
   success "Zsh is already your default shell"
 else
   info "Setting Zsh as default shell..."
   chsh -s "$(which zsh)"
-  success "Zsh set as default shell (takes effect on next login)"
+  success "Zsh set as default shell"
 fi
 
-# ── 9. MesloLGS NF font notice ───────────────────────────────────────────────
+# Kill sudo keepalive
+kill $SUDO_PID 2>/dev/null || true
+
+# ── 10. Font notice ──────────────────────────────────────────────────────────
 echo ""
 echo -e "${YELLOW}==========================================${NC}"
 echo -e "${YELLOW}  ACTION REQUIRED: Install Nerd Font      ${NC}"
 echo -e "${YELLOW}==========================================${NC}"
 echo ""
-echo "Powerlevel10k needs a Nerd Font on WINDOWS (not inside WSL)."
+echo "Download and install these 4 fonts on WINDOWS:"
+echo "  https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Regular.ttf"
+echo "  https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Bold.ttf"
+echo "  https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Italic.ttf"
+echo "  https://github.com/romkatv/powerlevel10k-media/raw/master/MesloLGS%20NF%20Bold%20Italic.ttf"
 echo ""
-echo "1. Download all 4 font files from:"
-echo "   https://github.com/romkatv/powerlevel10k#meslo-nerd-font-patched-for-powerlevel10k"
-echo ""
-echo "   Direct links:"
-echo "   - MesloLGS NF Regular.ttf"
-echo "   - MesloLGS NF Bold.ttf"
-echo "   - MesloLGS NF Italic.ttf"
-echo "   - MesloLGS NF Bold Italic.ttf"
-echo ""
-echo "2. Right-click each .ttf file → 'Install for all users'"
-echo ""
-echo "3. Open Windows Terminal Settings (Ctrl+,)"
-echo "   → Profiles → Ubuntu → Appearance"
-echo "   → Font face: MesloLGS NF"
-echo "   → Font size: 12"
+echo "Right-click each .ttf file -> Install for all users"
+echo "Then: Windows Terminal -> Settings -> Ubuntu -> Appearance -> Font: MesloLGS NF"
 echo ""
 
-# ── 10. Done ─────────────────────────────────────────────────────────────────
+# ── 11. Done ─────────────────────────────────────────────────────────────────
 echo -e "${GREEN}==========================================${NC}"
 echo -e "${GREEN}  Setup complete!                         ${NC}"
 echo -e "${GREEN}==========================================${NC}"
 echo ""
-echo "Next steps:"
-echo "  1. Install the MesloLGS NF fonts on Windows (see above)"
-echo "  2. Set the font in Windows Terminal settings"
-echo "  3. Close and reopen Windows Terminal"
-echo "  4. The Powerlevel10k wizard will launch automatically"
-echo "     (or run: p10k configure)"
-echo ""
-echo "Verification commands:"
-echo "  zsh --version"
-echo "  echo \$ZSH_THEME"
-echo "  echo \$plugins"
+echo "Close and reopen Windows Terminal."
+echo "The Powerlevel10k wizard will launch automatically."
+echo "If not, run: p10k configure"
 echo ""
