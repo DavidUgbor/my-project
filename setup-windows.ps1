@@ -22,7 +22,7 @@ Install-Module -Name Terminal-Icons -Repository PSGallery -Force -Scope CurrentU
 
 # 4. Install PSReadLine (autosuggestions + syntax highlighting)
 Write-Host "[4/5] Installing PSReadLine (autosuggestions)..." -ForegroundColor Yellow
-Install-Module -Name PSReadLine -Force -Scope CurrentUser -AllowPrerelease -SkipPublisherCheck
+Install-Module -Name PSReadLine -Force -Scope CurrentUser -SkipPublisherCheck -AllowClobber
 
 # 5. Write the PowerShell profile
 Write-Host "[5/5] Configuring your PowerShell profile..." -ForegroundColor Yellow
